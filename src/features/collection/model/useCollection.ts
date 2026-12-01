@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import type { ExposureRecipe, PrintRecord } from '../../../shared/document'
-import { loadPrints, printLimit, writePrints } from './storage'
+import { loadPrints, printLimit, recordsFromReport, recipeReport, writePrints } from './storage'
 
 export function useCollection() {
-  const [prints, setPrints] = useState(loadPrints)
+  const [prints, setPrints] = useState<PrintRecord[]>(loadPrints)
   const [compareIds, setCompareIds] = useState<string[]>([])
   const [error, setError] = useState('')
+
   function commit(next: PrintRecord[]) {
     try {
       writePrints(next)
@@ -17,6 +18,7 @@ export function useCollection() {
       return false
     }
   }
+
   return {
     prints, error,
     compared: compareIds.flatMap(id => prints.filter(print => print.id === id)),
@@ -25,7 +27,15 @@ export function useCollection() {
         setError(`作品册已满（${printLimit} 件），请先移除一张。`)
         return false
       }
-      const record = { id: crypto.randomUUID(), title: title.trim() || '未命名纸样', date: new Date().toISOString(), recipe, image }
+      const report = recipeReport(recipe)
+      const record: PrintRecord = {
+        id: crypto.randomUUID(),
+        title: title.trim() || '未命名纸样',
+        date: new Date().toISOString(),
+        image,
+        recipe,
+        ...recordsFromReport(report),
+      }
       return commit([record, ...prints])
     },
     remove: (id: string) => {
